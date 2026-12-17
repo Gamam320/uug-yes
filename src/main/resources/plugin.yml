@@ -1,0 +1,23 @@
+name: UndergroundArtists
+version: 1.0.0
+main: com.undergroundartists.UndergroundArtists
+api-version: '1.21'
+description: Roll an underground artist with unique abilities, passives and beats.
+commands:
+  artist:
+    description: Artist info and admin tools
+    usage: /artist [list|set|give]
+    aliases: [ua]
+  ability:
+    description: Cast an ability (1-3)
+    usage: /ability <1|2|3>
+  trust:
+    description: Trust players so your abilities never hurt them
+    usage: /trust <player|remove <player>|list>
+  untrust:
+    description: Remove a trusted player
+    usage: /untrust <player>
+permissions:
+  undergroundartists.admin:
+    description: Admin commands
+    default: op

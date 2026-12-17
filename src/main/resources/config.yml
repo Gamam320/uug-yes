@@ -1,0 +1,41 @@
+# Roll a brand new artist every single join? (false = roll once, keep until you use an Artist Shuffler)
+roll-every-join: false
+# Chance a Music Note drops when you kill a player
+note-drop-chance: 0.5
+# Music Notes needed to unlock ability 2 and ability 3
+ability2-cost: 1
+ability3-cost: 2
+# Hype level scaling: level = 1 + kills / kills-per-level (capped at max-level)
+# Each level = stronger abilities AND shorter cooldowns (10% per level)
+kills-per-level: 3
+max-level: 5
+# Using the Artist Shuffler locks abilities 2 and 3 again
+reroll-resets-unlocks: true
+# Trusted players can't damage each other
+trust-blocks-pvp: true
+# Tell the whole server when a Nine Vicious joins
+cornball-broadcast: false
+# Chance (0.0 - 1.0) that Nine Vicious's Opps Beware turns a sword into a Pizza Sword (netherite, Sharpness V)
+pizza-sword-chance: 0.25
+# How long the Pizza Sword lasts before your original sword comes back
+pizza-sword-seconds: 20
+# xaviersobased Sobased Aura: chance a hit on him whiffs while it is active
+sobased-dodge-chance: 0.5
+# Flow State: extra Hype Levels added to every ability while active (stronger + shorter cooldowns, can exceed max-level)
+flow-ability-bonus: 2
+
+# ---- Cooldowns ----
+# Every ability has a base cooldown of 20s or more (ability 3 is always the longest).
+# Hype Level / Flow State shave this % per level off, but never below the minimum.
+min-cooldown-seconds: 20
+cooldown-reduction-per-level: 0.05
+
+# ---- Resource pack (custom GUI textures, ability icons, custom items) ----
+resource-pack:
+  enabled: true
+  # Direct download link to the pack zip (GitHub release asset works), and its SHA-1.
+  # Leave url empty if you set the pack in server.properties instead (then set assume-loaded: true).
+  url: ""
+  sha1: ""
+  required: true
+  assume-loaded: false
