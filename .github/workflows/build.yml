@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 21
@@ -27,9 +27,10 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Generate resource pack textures
+      - name: Generate resource pack (16x16 textures + ability beats)
         run: |
-          pip install pillow
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install pillow numpy scipy
           python tools/generate_pack.py
 
       - name: Zip resource pack (files must be at the zip root)
