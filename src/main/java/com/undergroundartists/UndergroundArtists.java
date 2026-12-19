@@ -1,6 +1,9 @@
 package com.undergroundartists;
 
+import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.ShadowColor;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.*;
 import org.bukkit.attribute.Attribute;
@@ -41,6 +44,8 @@ public class UndergroundArtists extends JavaPlugin {
     private Gui gui;
     private final Set<UUID> packLoaded = new HashSet<>();
     private final Map<UUID, Long> hudPause = new HashMap<>();
+    private final Map<UUID, long[]> cooldownTotals = new HashMap<>();
+    private static final Key HUD_FONT = Key.key("undergroundartists", "hud");
     private static final UUID PACK_ID = UUID.nameUUIDFromBytes("UndergroundArtists-pack".getBytes());
     public boolean inAbility = false;
     private final Map<UUID, Integer> comboCount = new HashMap<>();
@@ -99,7 +104,7 @@ public class UndergroundArtists extends JavaPlugin {
             }
         }.runTaskTimer(this, 40L, 20L);
 
-        // live GUI refresh (cooldown timers) + cooldown HUD while holding the Mic
+        // live GUI refresh (cooldown timers) + the always-on cooldown HUD
         new BukkitRunnable() {
             @Override
             public void run() {
@@ -358,23 +363,13 @@ public class UndergroundArtists extends JavaPlugin {
         }
     }
 
-    public ItemStack micItem() {
-        return makeItem(Material.BLAZE_ROD, 1, ChatColor.GOLD + "" + ChatColor.BOLD + "Artist Mic",
-            List.of(ChatColor.GRAY + "Right-click: Ability 1",
-                ChatColor.GRAY + "Sneak + Right-click: Ability 2",
-                ChatColor.GRAY + "Swap-hand key (F): Ability 3"), MIC_KEY, "artist_mic");
-    }
-
-    public boolean isItem(ItemStack it, NamespacedKey key) {
-        if (it == null || !it.hasItemMeta()) return false;
-        return it.getItemMeta().getPersistentDataContainer().has(key, PersistentDataType.BYTE);
-    }
-
-    public void ensureMic(Player p) {
-        for (ItemStack it : p.getInventory().getContents()) {
-            if (isItem(it, MIC_KEY)) return;
+    /** The Artist Mic was removed: clean any old ones out of inventories. */
+    public void removeLegacyMic(Player p) {
+        PlayerInventory inv = p.getInventory();
+        ItemStack[] c = inv.getContents();
+        for (int i = 0; i < c.length; i++) {
+            if (isItem(c[i], MIC_KEY)) inv.setItem(i, null);
         }
-        p.getInventory().addItem(micItem());
     }
 
     private void registerRecipes() {
@@ -419,7 +414,7 @@ public class UndergroundArtists extends JavaPlugin {
             p.sendMessage(ChatColor.GRAY + " " + (i + 1) + ". " + a.color + a.names[i]
                 + (i == 0 ? ChatColor.GREEN + " (unlocked)" : ChatColor.RED + " (needs Music Notes)"));
         }
-        Beats.play(this, p, "KsKHSsKP");
+        sfx(p, "ui.roll", "KsKHSsKP");
         Location l = p.getLocation().add(0, 1, 0);
         p.getWorld().spawnParticle(a.ambient, l, 60, 0.6, 0.9, 0.6, 0.05);
         p.getWorld().spawnParticle(Particle.NOTE, l, 20, 0.8, 0.9, 0.8, 1);
@@ -427,23 +422,40 @@ public class UndergroundArtists extends JavaPlugin {
         if (a == Artist.NINE_VICIOUS) cornball(p);
     }
 
-    /** Nine Vicious calls you a cornball. Every. Single. Time. */
+    /** Being Nine Vicious makes YOU the cornball. Shown every single time you join as him. */
     public void cornball(Player p) {
-        p.sendTitle(ChatColor.DARK_RED + "" + ChatColor.BOLD + "CORNBALL", ChatColor.GRAY + "yeah, you.", 5, 50, 10);
-        p.sendMessage(ChatColor.DARK_GRAY + "[Nine Vicious] " + ChatColor.RED + "Ayy " + p.getName() + "... you a cornball.");
-        p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 0.6f);
+        p.sendTitle(ChatColor.DARK_RED + "" + ChatColor.BOLD + "CORNBALL", ChatColor.GRAY + "you're a cornball for being Nine Vicious", 5, 60, 10);
+        p.sendMessage(ChatColor.RED + "You're a cornball for being Nine Vicious.");
+        sfx(p, "ui.cornball", "BBbB");
         if (getConfig().getBoolean("cornball-broadcast", false)) {
-            Bukkit.broadcastMessage(ChatColor.DARK_GRAY + "[Nine Vicious] " + ChatColor.RED + p.getName() + " just joined as Nine Vicious. Cornball.");
+            Bukkit.broadcastMessage(ChatColor.RED + p.getName() + " is a cornball for being Nine Vicious.");
         }
     }
 
     // ----------------------------------------------------------------- cast
+
+    private void sendBarComponent(Player p, Component c) {
+        p.sendActionBar(c);
+    }
 
     private void sendBar(Player p, String msg) {
         p.sendActionBar(LegacyComponentSerializer.legacySection().deserialize(msg));
     }
 
     /** Action bar message; pauses the cooldown HUD for a moment so the message stays readable. */
+    /**
+     * Plays an ability/UI sound: the custom beat from the resource pack for players who have it,
+     * otherwise the note block fallback pattern for the caster.
+     */
+    public void sfx(Player p, String event, String fallbackPattern) {
+        Location l = p.getLocation();
+        for (Player o : l.getWorld().getPlayers()) {
+            if (o.getLocation().distanceSquared(l) > 32 * 32) continue;
+            if (packLoaded(o)) o.playSound(l, "undergroundartists:" + event, SoundCategory.PLAYERS, 1.4f, 1.0f);
+        }
+        if (!packLoaded(p)) Beats.play(this, p, fallbackPattern);
+    }
+
     public void bar(Player p, String msg) {
         hudPause.put(p.getUniqueId(), System.currentTimeMillis() + 1800);
         sendBar(p, msg);
@@ -474,10 +486,54 @@ public class UndergroundArtists extends JavaPlugin {
         int bonus = inFlow(p) ? getConfig().getInt("flow-ability-bonus", 2) : 0;
         int lvl = level(id) + bonus;
         if (!abilities.cast(p, a, slot, lvl)) return;
-        cd[slot] = now + (long) (cooldownSeconds(a, slot, lvl) * 1000);
-        Beats.play(this, p, a.beats[slot]);
-        bar(p, a.color + "" + ChatColor.BOLD + a.names[slot] + ChatColor.GRAY + " [Hype Lv " + lvl + "]"
-            + (bonus > 0 ? ChatColor.GOLD + " FLOW +" + bonus : ""));
+        long cdMs = (long) (cooldownSeconds(a, slot, lvl) * 1000);
+        cd[slot] = now + cdMs;
+        cooldownTotals.computeIfAbsent(id, k -> new long[3])[slot] = cdMs;
+        sfx(p, "ability." + a.key() + "_" + (slot + 1), a.beats[slot]);
+        if (packLoaded(p)) {
+            // the ability bar pops the cooldown sweep over the icon right away
+            p.sendActionBar(graphicHud(p, a));
+        } else {
+            bar(p, a.color + "" + ChatColor.BOLD + a.names[slot] + ChatColor.GRAY + " [Hype Lv " + lvl + "]"
+                + (bonus > 0 ? ChatColor.GOLD + " FLOW +" + bonus : ""));
+        }
+    }
+
+    // ------------------------------------------------- on-screen ability bar
+
+    private static char hudSpace(int advance) {
+        return (char) (0xE200 + advance + 64);
+    }
+
+    /**
+     * Three big ability icons above the hotbar (Infuse/Glitch SMP style) built from the pack's "hud" font.
+     * A used ability gets a dark sweep over its icon that shrinks as the cooldown runs out, with the
+     * seconds left written on top. Glyph advances: icon = 33px, digit = 11px (see tools/generate_pack.py).
+     */
+    private Component graphicHud(Player p, Artist a) {
+        UUID id = p.getUniqueId();
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 3; i++) {
+            if (i > 0) sb.append(hudSpace(5));
+            if (!isUnlocked(id, i)) {
+                sb.append((char) (0xE100 + 24 + i));
+                continue;
+            }
+            sb.append((char) (0xE100 + a.ordinal() * 3 + i));
+            long rem = cooldownRemainingMs(id, i);
+            if (rem <= 0) continue;
+            long[] totals = cooldownTotals.get(id);
+            long total = totals == null || totals[i] <= 0 ? rem : totals[i];
+            int frame = Math.max(1, Math.min(16, (int) Math.ceil(16.0 * rem / total)));
+            String digits = Long.toString(Math.min(999, (long) Math.ceil(rem / 1000.0)));
+            int n = digits.length();
+            int off = (32 - (11 * n - 1)) / 2;
+            sb.append(hudSpace(-33)).append((char) (0xE140 + frame - 1));
+            sb.append(hudSpace(off - 33));
+            for (char ch : digits.toCharArray()) sb.append((char) (0xE160 + (ch - '0')));
+            sb.append(hudSpace(33 - off - 11 * n));
+        }
+        return Component.text(sb.toString()).font(HUD_FONT).color(NamedTextColor.WHITE).shadowColor(ShadowColor.none());
     }
 
     public void useNote(Player p, ItemStack stack) {
@@ -501,7 +557,7 @@ public class UndergroundArtists extends JavaPlugin {
     private void finishUnlock(Player p, Artist a, int slot) {
         unlock(p.getUniqueId(), slot);
         p.sendMessage(a.color + "" + ChatColor.BOLD + "Unlocked " + a.names[slot] + "! " + ChatColor.GRAY + a.descs[slot]);
-        Beats.play(this, p, "PLPLpl..");
+        sfx(p, "ui.unlock", "PLPLpl..");
         Location l = p.getLocation().add(0, 1, 0);
         p.getWorld().spawnParticle(Particle.NOTE, l, 30, 0.8, 0.9, 0.8, 1);
         p.getWorld().spawnParticle(a.ambient, l, 40, 0.6, 0.9, 0.6, 0.05);
@@ -610,13 +666,17 @@ public class UndergroundArtists extends JavaPlugin {
     }
 
     private void hudTick() {
+        if (!getConfig().getBoolean("hud.enabled", true)) return;
         long now = System.currentTimeMillis();
         for (Player p : Bukkit.getOnlinePlayers()) {
-            if (!isItem(p.getInventory().getItemInMainHand(), MIC_KEY)) continue;
             if (hudPause.getOrDefault(p.getUniqueId(), 0L) > now) continue;
             UUID id = p.getUniqueId();
             Artist a = getArtist(id);
             if (a == null) continue;
+            if (packLoaded(p)) {
+                sendBarComponent(p, graphicHud(p, a));
+                continue;
+            }
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < 3; i++) {
                 if (i > 0) sb.append(ChatColor.DARK_GRAY).append("  |  ");
@@ -762,7 +822,7 @@ public class UndergroundArtists extends JavaPlugin {
         p.sendTitle("", a.color + "" + ChatColor.BOLD + "FLOW STATE", 5, 30, 10);
         p.sendMessage(a.color + "Flow State: " + ChatColor.GRAY + "Strength II and all your abilities are +"
             + getConfig().getInt("flow-ability-bonus", 2) + " levels stronger with shorter cooldowns for 15s.");
-        Beats.play(this, p, "PlPlLIiL");
+        sfx(p, "ui.flow", "PlPlLIiL");
         Location l = p.getLocation().add(0, 1, 0);
         p.getWorld().spawnParticle(Particle.NOTE, l, 30, 0.8, 0.9, 0.8, 1);
         p.getWorld().spawnParticle(a.ambient, l, 50, 0.6, 0.9, 0.6, 0.05);

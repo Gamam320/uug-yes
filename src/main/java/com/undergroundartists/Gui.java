@@ -171,7 +171,7 @@ public class Gui implements Listener {
             a.color + "" + ChatColor.BOLD + a.display, lore, flow));
 
         // ---- abilities + status chips
-        String[] keyHint = {"Right-click the Mic", "Sneak + right-click the Mic", "Swap-hand key (F) with the Mic"};
+        String[] keyHint = {"Press F", "Sneak + press F", "Sprint + press F"};
         Material[] fallback = {Material.BLAZE_POWDER, Material.FEATHER, Material.NETHER_STAR};
         for (int i = 0; i < 3; i++) {
             boolean unlocked = pl.isUnlocked(id, i);
@@ -184,7 +184,8 @@ public class Gui implements Listener {
                     ? ChatColor.RED + "Cooling down: " + secs(remMs / 1000.0)
                     : ChatColor.GREEN + "" + ChatColor.BOLD + "READY");
                 l.add("");
-                l.add(ChatColor.DARK_GRAY + "Cast: " + keyHint[i]);
+                l.add(ChatColor.DARK_GRAY + "Cast: " + keyHint[i] + " (or /ability " + (i + 1) + ")");
+                l.add(ChatColor.YELLOW + "Click to cast now");
                 inv.setItem(ABILITY[i], icon(pack, "ability_" + a.key() + "_" + (i + 1), fallback[i],
                     a.color + "" + ChatColor.BOLD + a.names[i], l, remMs <= 0));
                 List<String> cl = new ArrayList<>();
@@ -320,6 +321,9 @@ public class Gui implements Listener {
                 click(p);
                 if (!pl.isUnlocked(id, i)) {
                     if (pl.unlockSlot(p, i)) fillMain(p, h.inv);
+                } else {
+                    p.closeInventory();
+                    pl.tryCast(p, i);
                 }
                 return;
             }

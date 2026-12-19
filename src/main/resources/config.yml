@@ -39,3 +39,11 @@ resource-pack:
   sha1: ""
   required: true
   assume-loaded: false
+
+# ---- Controls / HUD ----
+# F = ability 1, Sneak+F = ability 2, Sprint+F = ability 3 (the swap-hand key is used up by this).
+# Set false to keep normal F behaviour; abilities then only work through /ability and the /artist menu.
+ability-keys: true
+# Cooldown bar above the hotbar, always visible
+hud:
+  enabled: true

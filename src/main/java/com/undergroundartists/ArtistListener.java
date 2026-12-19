@@ -38,7 +38,7 @@ public class ArtistListener implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        pl.ensureMic(p);
+        pl.removeLegacyMic(p);
         pl.sendPack(p);
         Bukkit.getScheduler().runTaskLater(pl, () -> {
             if (!p.isOnline()) return;
@@ -47,7 +47,7 @@ public class ArtistListener implements Listener {
                 pl.roll(p, null);
             } else {
                 p.sendMessage(a.color + "Welcome back, " + a.display + "! " + ChatColor.GRAY
-                    + "Hold your Mic to cast (right-click / sneak+right-click / F). Type /artist for your menu.");
+                    + "Cast with F (ability 1), Sneak+F (ability 2) and Sprint+F (ability 3). Type /artist for your menu.");
                 if (a == Artist.NINE_VICIOUS) pl.cornball(p);
             }
         }, 20L);
@@ -73,10 +73,7 @@ public class ArtistListener implements Listener {
         ItemStack it = e.getItem();
         if (it == null) return;
         Player p = e.getPlayer();
-        if (pl.isItem(it, pl.MIC_KEY)) {
-            e.setCancelled(true);
-            pl.tryCast(p, p.isSneaking() ? 1 : 0);
-        } else if (pl.isItem(it, pl.NOTE_KEY)) {
+        if (pl.isItem(it, pl.NOTE_KEY)) {
             e.setCancelled(true);
             pl.useNote(p, it);
         } else if (pl.isItem(it, pl.SHUFFLER_KEY)) {
@@ -85,13 +82,13 @@ public class ArtistListener implements Listener {
         }
     }
 
+    /** Ability keys: F = ability 1, Sneak+F = ability 2, Sprint+F = ability 3. */
     @EventHandler
     public void onSwap(PlayerSwapHandItemsEvent e) {
-        // the item the player was holding ends up in the offhand slot of the event
-        if (pl.isItem(e.getOffHandItem(), pl.MIC_KEY)) {
-            e.setCancelled(true);
-            pl.tryCast(e.getPlayer(), 2);
-        }
+        Player p = e.getPlayer();
+        if (!pl.getConfig().getBoolean("ability-keys", true) || pl.getArtist(p.getUniqueId()) == null) return;
+        e.setCancelled(true);
+        pl.tryCast(p, p.isSneaking() ? 1 : (p.isSprinting() ? 2 : 0));
     }
 
     // The temporary Pizza Sword can't be dropped or stashed in containers.

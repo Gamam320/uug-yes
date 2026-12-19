@@ -144,7 +144,7 @@ public class Commands implements CommandExecutor, TabCompleter {
         }
         // give
         if (args.length < 2) {
-            s.sendMessage(ChatColor.YELLOW + "Usage: /artist give <note|shuffler|mic> [player] [amount]");
+            s.sendMessage(ChatColor.YELLOW + "Usage: /artist give <note|shuffler|pizza> [player] [amount]");
             return;
         }
         Player t = args.length >= 3 ? Bukkit.getPlayerExact(args[2]) : (s instanceof Player pp ? pp : null);
@@ -162,10 +162,9 @@ public class Commands implements CommandExecutor, TabCompleter {
         switch (args[1].toLowerCase()) {
             case "note" -> t.getInventory().addItem(pl.noteItem(amt));
             case "shuffler" -> t.getInventory().addItem(pl.shufflerItem());
-            case "mic" -> t.getInventory().addItem(pl.micItem());
             case "pizza" -> t.getInventory().addItem(pl.pizzaSwordItem());
             default -> {
-                s.sendMessage(ChatColor.RED + "Choose note, shuffler, mic or pizza.");
+                s.sendMessage(ChatColor.RED + "Choose note, shuffler or pizza.");
                 return;
             }
         }
@@ -193,7 +192,7 @@ public class Commands implements CommandExecutor, TabCompleter {
         } else if (args.length == 3 && args[0].equalsIgnoreCase("set")) {
             for (Artist a : Artist.values()) out.add(a.name().toLowerCase());
         } else if (args.length == 2 && args[0].equalsIgnoreCase("give")) {
-            out.addAll(List.of("note", "shuffler", "mic", "pizza"));
+            out.addAll(List.of("note", "shuffler", "pizza"));
         }
         String last = args.length == 0 ? "" : args[args.length - 1].toLowerCase();
         out.removeIf(x -> !x.toLowerCase().startsWith(last));
