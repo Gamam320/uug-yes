@@ -363,6 +363,11 @@ public class UndergroundArtists extends JavaPlugin {
         }
     }
 
+    public boolean isItem(ItemStack it, NamespacedKey key) {
+        if (it == null || !it.hasItemMeta()) return false;
+        return it.getItemMeta().getPersistentDataContainer().has(key, PersistentDataType.BYTE);
+    }
+
     /** The Artist Mic was removed: clean any old ones out of inventories. */
     public void removeLegacyMic(Player p) {
         PlayerInventory inv = p.getInventory();
