@@ -513,13 +513,13 @@ public class UndergroundArtists extends JavaPlugin {
     /**
      * Three big ability icons above the hotbar (Infuse/Glitch SMP style) built from the pack's "hud" font.
      * A used ability gets a dark sweep over its icon that shrinks as the cooldown runs out, with the
-     * seconds left written on top. Glyph advances: icon = 33px, digit = 11px (see tools/generate_pack.py).
+     * seconds left written on top. Glyph advances: icon = 17px, digit = 6px (see tools/generate_pack.py).
      */
     private Component graphicHud(Player p, Artist a) {
         UUID id = p.getUniqueId();
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < 3; i++) {
-            if (i > 0) sb.append(hudSpace(5));
+            if (i > 0) sb.append(hudSpace(3));
             if (!isUnlocked(id, i)) {
                 sb.append((char) (0xE100 + 24 + i));
                 continue;
@@ -532,12 +532,17 @@ public class UndergroundArtists extends JavaPlugin {
             int frame = Math.max(1, Math.min(16, (int) Math.ceil(16.0 * rem / total)));
             String digits = Long.toString(Math.min(999, (long) Math.ceil(rem / 1000.0)));
             int n = digits.length();
-            int off = (32 - (11 * n - 1)) / 2;
-            sb.append(hudSpace(-33)).append((char) (0xE140 + frame - 1));
-            sb.append(hudSpace(off - 33));
+            int off = (16 - (6 * n - 1)) / 2;
+            sb.append(hudSpace(-17)).append((char) (0xE140 + frame - 1));
+            sb.append(hudSpace(off - 17));
             for (char ch : digits.toCharArray()) sb.append((char) (0xE160 + (ch - '0')));
-            sb.append(hudSpace(33 - off - 11 * n));
+            sb.append(hudSpace(17 - off - 6 * n));
         }
+        // optional nudge in pixels (positive = right): the client centers the text by its total width,
+        // so padding one side by 2*d moves the icons by d
+        int dx = Math.max(-30, Math.min(30, getConfig().getInt("hud.offset-x", 0)));
+        if (dx > 0) sb.insert(0, hudSpace(2 * dx));
+        else if (dx < 0) sb.append(hudSpace(-2 * dx));
         return Component.text(sb.toString()).font(HUD_FONT).color(NamedTextColor.WHITE).shadowColor(ShadowColor.none());
     }
 

@@ -47,3 +47,5 @@ ability-keys: true
 # Cooldown bar above the hotbar, always visible
 hud:
   enabled: true
+  # Nudge the ability icons left/right in pixels (negative = left, positive = right). 0 = centered on the hotbar.
+  offset-x: 0

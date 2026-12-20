@@ -452,8 +452,9 @@ def make_items_pixel():
 
 # ------------------------------------------------------------------- on-screen ability bar
 # The bar reuses the 16x16 ability icons. Each HUD glyph cell is 16x20 source pixels (16px icon + 4px of
-# transparent padding that lifts it above the action bar baseline) drawn at 2x: height 40 = 20 rows * 2.
-HUD_ASCENT = 40
+# transparent padding that lifts it above the action bar baseline), drawn 1:1 (height 20 = 20 rows).
+# Set HUD_ASCENT to 40 for the big 2x bar, and change the advances in the plugin to 33 / 11 (gap 5).
+HUD_ASCENT = 20
 DIGIT_ROWS = {
     "0": "111101101101111", "1": "010110010010111", "2": "111001111100111", "3": "111001111001111",
     "4": "101101111001001", "5": "111100111001111", "6": "111100111101111", "7": "111001010010010",
@@ -492,9 +493,9 @@ def hud_overlay(k):
 
 def build_hud():
     """Contract with the plugin (graphicHud in Java):
-       icons    U+E100 + artistIndex*3 + slot   (row 8 = locked)          icon advance = 33
-       overlay  U+E140 + (frame-1)              (frame 1..16)             advance = 33
-       digits   U+E160 + digit                                           advance = 11
+       icons    U+E100 + artistIndex*3 + slot   (row 8 = locked)          icon advance = 17
+       overlay  U+E140 + (frame-1)              (frame 1..16)             advance = 17
+       digits   U+E160 + digit                                           advance = 6
        spaces   U+E200 + (advance + 64)         (advance -64..64)"""
     item = os.path.join(NS, "textures", "item")
     icons = Image.new("RGBA", (16 * 3, 20 * 9), (0, 0, 0, 0))

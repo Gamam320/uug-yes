@@ -306,6 +306,55 @@ def write_ogg(x, path):
                         "-c:a", "libvorbis", "-q:a", "3", path], check=True)
 
 
+HERE = os.path.dirname(os.path.abspath(__file__))
+CUSTOM_EXT = (".mp3", ".wav", ".ogg", ".m4a", ".flac", ".opus")
+DEFAULT_CLIPS = {"1": {"start": 0, "length": 2.5}, "2": {"start": 12, "length": 3.5}, "3": {"start": 24, "length": 5.0}}
+
+
+def cut_clip(src, start, length, out):
+    """Cut [start, start+length] out of any audio file into a mono ogg with short fades."""
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    tmp = out + ".tmp.ogg"
+    af = f"afade=t=in:d=0.02,afade=t=out:st={max(0.0, length - 0.4):.2f}:d=0.4,loudnorm=I=-16:TP=-1.5"
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", str(start), "-t", str(length), "-i", src, "-af", af,
+                    "-ac", "1", "-ar", str(SR), "-c:a", "libvorbis", "-q:a", "4", tmp], check=True)
+    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", tmp],
+                           capture_output=True, text=True).stdout.strip()
+    try:
+        dur = float(probe)
+    except ValueError:
+        dur = 0.0
+    if dur < min(0.5, length * 0.5):   # start time was past the end of the song, nothing was cut
+        os.remove(tmp)
+        return False
+    os.replace(tmp, out)
+    return True
+
+
+def apply_custom(ns_dir, root=None):
+    """If custom_sounds/<artist>.(mp3|wav|ogg|m4a|flac) exists, its clips replace the synthesized beats."""
+    root = root or os.path.join(HERE, "..", "custom_sounds")
+    if not os.path.isdir(root):
+        return
+    cfg = {}
+    cfg_path = os.path.join(root, "clips.json")
+    if os.path.exists(cfg_path):
+        with open(cfg_path) as f:
+            cfg = json.load(f)
+    for key in STYLES:
+        src = next((os.path.join(root, key + ext) for ext in CUSTOM_EXT if os.path.exists(os.path.join(root, key + ext))), None)
+        if not src:
+            continue
+        spec = {lvl: dict(DEFAULT_CLIPS[lvl]) for lvl in DEFAULT_CLIPS}
+        spec.update({lvl: dict(v) for lvl, v in cfg.get("default", {}).items()})
+        for lvl, v in cfg.get(key, {}).items():
+            spec[lvl] = dict(spec.get(lvl, {}), **v)
+        for lvl in ("1", "2", "3"):
+            out = os.path.join(ns_dir, "sounds", "ability", f"{key}_{lvl}.ogg")
+            ok = cut_clip(src, spec[lvl]["start"], spec[lvl]["length"], out)
+            print(f"custom {key} ability {lvl}: " + ("clip from " + os.path.basename(src) if ok else "start time is past the end of the file, kept the synthesized beat"))
+
+
 def generate(ns_dir):
     events = {}
     for key in STYLES:
@@ -316,6 +365,7 @@ def generate(ns_dir):
     for name, fn in (("flow", ui_flow), ("unlock", ui_unlock), ("roll", ui_roll), ("cornball", ui_cornball)):
         write_ogg(fn(), os.path.join(ns_dir, "sounds", "ui", f"{name}.ogg"))
         events[f"ui.{name}"] = {"sounds": [{"name": f"undergroundartists:ui/{name}"}]}
+    apply_custom(ns_dir)
     with open(os.path.join(ns_dir, "sounds.json"), "w") as f:
         json.dump(events, f, indent=2)
     print(f"Generated {len(events)} sound events")
